@@ -178,7 +178,7 @@
 //! particular, serialization and deserialization of all
 //! [modifiers](crate::modifier) is currently not supported on `wasm` target.
 
-use std::fmt::Write as _;
+use std::{fmt::Write as _, sync::Arc};
 
 use bevy::{
     asset::AsAssetId,
@@ -1422,7 +1422,7 @@ pub struct CompiledParticleEffect {
     /// time we need it.
     simulation_condition: SimulationCondition,
     /// The Slang source of its kernels, once generated.
-    sources: Option<EffectShaderSources>,
+    sources: Option<Arc<EffectShaderSources>>,
     /// Textures used by the effect, if any.
     textures: Vec<Handle<Image>>,
     /// Layout flags.
@@ -1555,13 +1555,15 @@ impl CompiledParticleEffect {
             material.map(|mat| mat.images.len()).unwrap_or(0),
             self.layout_flags,
         );
-        self.sources = Some(shader_source);
+        self.sources = Some(Arc::new(shader_source));
 
         self.textures = material.map(|mat| &mat.images).cloned().unwrap_or_default();
     }
 
-    /// The Slang source of the effect's kernels, once generated (debugging, editor).
-    pub fn sources(&self) -> Option<&EffectShaderSources> {
+    /// The Slang source of the effect's kernels, once generated. The same `Arc` until they are
+    /// generated again, so whatever compiles them tells by its pointer that nothing changed
+    /// (this component is written every frame, and tens of kilobytes are not to be compared then).
+    pub fn sources(&self) -> Option<&Arc<EffectShaderSources>> {
         self.sources.as_ref()
     }
 
